@@ -1,0 +1,407 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 120;
+    }
+
+    function myEmailId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9_-]', '_');
+    }
+
+    function hasPengurusDoc() {
+      return exists(/databases/$(database)/documents/pengurus_akses/$(myEmailId()));
+    }
+
+    function pengurusDoc() {
+      return get(/databases/$(database)/documents/pengurus_akses/$(myEmailId())).data;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email.lower() == 'wildan.anshari57@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        (hasPengurusDoc() && pengurusDoc().aktif == true && pengurusDoc().peran == 'admin')
+      );
+    }
+
+    function isActivePengurus() {
+      return isSignedIn()
+        && hasPengurusDoc()
+        && pengurusDoc().aktif == true
+        && (pengurusDoc().peran == 'pengurus' || pengurusDoc().peran == 'admin');
+    }
+
+    function canAccessKamar(kamarId) {
+      return isAdmin() || (isActivePengurus() && kamarId in pengurusDoc().kamarIds);
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 64));
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidPengurusAkses(data) {
+      return data.keys().hasAll(['email', 'nama', 'peran', 'kamarIds', 'aktif', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'nama', 'peran', 'kamarIds', 'aktif', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80
+        && data.peran in ['admin', 'pengurus']
+        && isBoundedStringList(data.kamarIds, 10)
+        && data.aktif is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKamar(data) {
+      return data.keys().hasAll(['nama', 'asrama', 'kapasitas', 'waliKamarNama', 'aktif', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nama', 'asrama', 'kapasitas', 'waliKamarNama', 'aktif', 'createdAt', 'updatedAt'])
+        && data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 60
+        && data.asrama is string && data.asrama.size() >= 2 && data.asrama.size() <= 60
+        && data.kapasitas is number && data.kapasitas >= 1 && data.kapasitas <= 100
+        && data.waliKamarNama is string && data.waliKamarNama.size() <= 80
+        && data.aktif is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSantri(data) {
+      return data.keys().hasAll([
+          'nama', 'nis', 'kamarId', 'kamarNama', 'asalKota', 'status',
+          'poinPositif', 'poinPelanggaran', 'catatanRingkas', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nama', 'nis', 'kamarId', 'kamarNama', 'asalKota', 'status',
+          'poinPositif', 'poinPelanggaran', 'catatanRingkas', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80
+        && data.nis is string && data.nis.size() <= 30
+        && isValidId(data.kamarId) && data.kamarId.size() <= 64
+        && data.kamarNama is string && data.kamarNama.size() >= 1 && data.kamarNama.size() <= 60
+        && data.asalKota is string && data.asalKota.size() <= 60
+        && data.status in ['aktif', 'pulang', 'sakit', 'lulus']
+        && data.poinPositif is number && data.poinPositif >= 0 && data.poinPositif <= 10000
+        && data.poinPelanggaran is number && data.poinPelanggaran >= 0 && data.poinPelanggaran <= 10000
+        && data.catatanRingkas is string && data.catatanRingkas.size() <= 300
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKehadiran(data) {
+      return data.keys().hasAll([
+          'kamarId', 'tanggal', 'sesi', 'hadirIds', 'izinIds', 'alpaIds',
+          'dicatatOlehNama', 'dicatatOlehUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'kamarId', 'tanggal', 'sesi', 'hadirIds', 'izinIds', 'alpaIds',
+          'dicatatOlehNama', 'dicatatOlehUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.kamarId) && data.kamarId.size() <= 64
+        && isValidDateStr(data.tanggal)
+        && data.sesi in ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya', 'kebersihan', 'kajian']
+        && isBoundedStringList(data.hadirIds, 60)
+        && isBoundedStringList(data.izinIds, 60)
+        && isBoundedStringList(data.alpaIds, 60)
+        && data.dicatatOlehNama is string && data.dicatatOlehNama.size() >= 1 && data.dicatatOlehNama.size() <= 80
+        && data.dicatatOlehUid is string && data.dicatatOlehUid.size() >= 1 && data.dicatatOlehUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatatan(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriNama', 'kamarId', 'kamarNama', 'jenis', 'judul',
+          'deskripsi', 'poin', 'tanggal', 'dicatatOlehNama', 'dicatatOlehUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriNama', 'kamarId', 'kamarNama', 'jenis', 'judul',
+          'deskripsi', 'poin', 'tanggal', 'dicatatOlehNama', 'dicatatOlehUid', 'createdAt', 'updatedAt'
+        ])
+        && data.santriId is string && data.santriId.size() <= 64
+        && data.santriNama is string && data.santriNama.size() <= 80
+        && isValidId(data.kamarId) && data.kamarId.size() <= 64
+        && data.kamarNama is string && data.kamarNama.size() >= 1 && data.kamarNama.size() <= 60
+        && data.jenis in ['positif', 'pelanggaran', 'kesehatan', 'kamar']
+        && data.judul is string && data.judul.size() >= 2 && data.judul.size() <= 100
+        && data.deskripsi is string && data.deskripsi.size() <= 400
+        && data.poin is number && data.poin >= -100 && data.poin <= 100
+        && isValidDateStr(data.tanggal)
+        && data.dicatatOlehNama is string && data.dicatatOlehNama.size() >= 1 && data.dicatatOlehNama.size() <= 80
+        && data.dicatatOlehUid is string && data.dicatatOlehUid.size() >= 1 && data.dicatatOlehUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPerizinan(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriNama', 'kamarId', 'kamarNama', 'keperluan', 'penjemput',
+          'waktuKeluar', 'estimasiKembali', 'waktuKembali', 'status',
+          'dicatatOlehNama', 'dicatatOlehUid', 'dikembalikanOlehNama', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriNama', 'kamarId', 'kamarNama', 'keperluan', 'penjemput',
+          'waktuKeluar', 'estimasiKembali', 'waktuKembali', 'status',
+          'dicatatOlehNama', 'dicatatOlehUid', 'dikembalikanOlehNama', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.santriId) && data.santriId.size() <= 64
+        && data.santriNama is string && data.santriNama.size() >= 2 && data.santriNama.size() <= 80
+        && isValidId(data.kamarId) && data.kamarId.size() <= 64
+        && data.kamarNama is string && data.kamarNama.size() >= 1 && data.kamarNama.size() <= 60
+        && data.keperluan is string && data.keperluan.size() >= 2 && data.keperluan.size() <= 160
+        && data.penjemput is string && data.penjemput.size() <= 80
+        && data.waktuKeluar is string && data.waktuKeluar.size() >= 1 && data.waktuKeluar.size() <= 40
+        && data.estimasiKembali is string && data.estimasiKembali.size() <= 40
+        && data.waktuKembali is string && data.waktuKembali.size() <= 40
+        && data.status in ['keluar', 'kembali', 'terlambat']
+        && data.dicatatOlehNama is string && data.dicatatOlehNama.size() >= 1 && data.dicatatOlehUid is string
+        && data.dicatatOlehUid.size() >= 1 && data.dicatatOlehUid.size() <= 128
+        && data.dikembalikanOlehNama is string && data.dikembalikanOlehNama.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPondokTampilan(data) {
+      return data.keys().hasAll([
+          'namaPondok', 'subjudul', 'logoDataUrl', 'ikonPreset',
+          'temaLatar', 'warnaAksen', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'namaPondok', 'subjudul', 'logoDataUrl', 'ikonPreset',
+          'temaLatar', 'warnaAksen', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.namaPondok is string && data.namaPondok.size() >= 2 && data.namaPondok.size() <= 80
+        && data.subjudul is string && data.subjudul.size() <= 100
+        && data.logoDataUrl is string && data.logoDataUrl.size() <= 180000
+        && (data.logoDataUrl == '' || data.logoDataUrl.matches('^data:image/(png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$'))
+        && data.ikonPreset in ['masjid', 'kitab', 'bulan']
+        && data.temaLatar in ['zamrud', 'kitab', 'malam']
+        && data.warnaAksen in ['emerald', 'teal', 'amber', 'slate']
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Pengurus Allowlist (PII isolated: each user can only read own doc, Admin reads/writes all)
+    match /pengurus_akses/{aksesId} {
+      allow get: if isValidId(aksesId) && isSignedIn() && (aksesId == myEmailId() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(aksesId)
+        && isAdmin()
+        && isValidPengurusAkses(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(aksesId)
+        && isAdmin()
+        && isValidPengurusAkses(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'peran', 'kamarIds', 'aktif', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(aksesId) && isAdmin();
+    }
+
+    // 2. Kamar / Asrama
+    match /kamar/{kamarId} {
+      allow get: if isValidId(kamarId) && canAccessKamar(kamarId);
+      allow list: if isAdmin() || (isActivePengurus() && kamarId in pengurusDoc().kamarIds);
+      allow create: if isValidId(kamarId)
+        && isAdmin()
+        && isValidKamar(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(kamarId)
+        && isAdmin()
+        && isValidKamar(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'asrama', 'kapasitas', 'waliKamarNama', 'aktif', 'updatedAt']);
+      allow delete: if isValidId(kamarId) && isAdmin();
+    }
+
+    // 3. Santri (Assigned Room Isolation)
+    match /santri/{santriId} {
+      allow get: if isValidId(santriId) && canAccessKamar(existing().kamarId);
+      allow list: if isAdmin() || (isActivePengurus() && existing().kamarId in pengurusDoc().kamarIds);
+      allow create: if isValidId(santriId)
+        && isSignedIn()
+        && isValidSantri(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAccessKamar(incoming().kamarId)
+        && exists(/databases/$(database)/documents/kamar/$(incoming().kamarId));
+      allow update: if isValidId(santriId)
+        && isSignedIn()
+        && isValidSantri(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && canAccessKamar(existing().kamarId)
+        && (
+          (isAdmin()
+            && exists(/databases/$(database)/documents/kamar/$(incoming().kamarId))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nama', 'nis', 'kamarId', 'kamarNama', 'asalKota', 'status',
+              'poinPositif', 'poinPelanggaran', 'catatanRingkas', 'updatedAt'
+            ]))
+          ||
+          (isActivePengurus()
+            && incoming().kamarId == existing().kamarId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nama', 'nis', 'asalKota', 'status',
+              'poinPositif', 'poinPelanggaran', 'catatanRingkas', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(santriId) && canAccessKamar(existing().kamarId);
+    }
+
+    // 4. Kehadiran Harian per Kamar & Sesi
+    match /kehadiran/{kehadiranId} {
+      allow get: if isValidId(kehadiranId) && canAccessKamar(existing().kamarId);
+      allow list: if isAdmin() || (isActivePengurus() && existing().kamarId in pengurusDoc().kamarIds);
+      allow create: if isValidId(kehadiranId)
+        && isSignedIn()
+        && isValidKehadiran(incoming())
+        && incoming().dicatatOlehUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAccessKamar(incoming().kamarId)
+        && exists(/databases/$(database)/documents/kamar/$(incoming().kamarId));
+      allow update: if isValidId(kehadiranId)
+        && isSignedIn()
+        && isValidKehadiran(incoming())
+        && incoming().kamarId == existing().kamarId
+        && incoming().tanggal == existing().tanggal
+        && incoming().sesi == existing().sesi
+        && incoming().createdAt == existing().createdAt
+        && incoming().dicatatOlehUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && canAccessKamar(existing().kamarId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hadirIds', 'izinIds', 'alpaIds', 'dicatatOlehNama', 'dicatatOlehUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(kehadiranId) && isAdmin();
+    }
+
+    // 5. Catatan (Pelanggaran, Positif, Kesehatan, Kamar)
+    match /catatan/{catatanId} {
+      allow get: if isValidId(catatanId) && canAccessKamar(existing().kamarId);
+      allow list: if isAdmin() || (isActivePengurus() && existing().kamarId in pengurusDoc().kamarIds);
+      allow create: if isValidId(catatanId)
+        && isSignedIn()
+        && isValidCatatan(incoming())
+        && incoming().dicatatOlehUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAccessKamar(incoming().kamarId)
+        && exists(/databases/$(database)/documents/kamar/$(incoming().kamarId));
+      allow update: if isValidId(catatanId)
+        && isSignedIn()
+        && isValidCatatan(incoming())
+        && incoming().kamarId == existing().kamarId
+        && incoming().santriId == existing().santriId
+        && incoming().dicatatOlehUid == existing().dicatatOlehUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && canAccessKamar(existing().kamarId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'judul', 'deskripsi', 'poin', 'jenis', 'tanggal', 'updatedAt'
+        ]);
+      allow delete: if isValidId(catatanId) && canAccessKamar(existing().kamarId);
+    }
+
+    // 6. Perizinan Keluar & Kembali
+    match /perizinan/{izinId} {
+      allow get: if isValidId(izinId) && canAccessKamar(existing().kamarId);
+      allow list: if isAdmin() || (isActivePengurus() && existing().kamarId in pengurusDoc().kamarIds);
+      allow create: if isValidId(izinId)
+        && isSignedIn()
+        && isValidPerizinan(incoming())
+        && incoming().status == 'keluar'
+        && incoming().dicatatOlehUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAccessKamar(incoming().kamarId)
+        && exists(/databases/$(database)/documents/kamar/$(incoming().kamarId))
+        && exists(/databases/$(database)/documents/santri/$(incoming().santriId));
+      allow update: if isValidId(izinId)
+        && isSignedIn()
+        && isValidPerizinan(incoming())
+        && incoming().santriId == existing().santriId
+        && incoming().kamarId == existing().kamarId
+        && incoming().dicatatOlehUid == existing().dicatatOlehUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && canAccessKamar(existing().kamarId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'keperluan', 'penjemput', 'waktuKeluar', 'estimasiKembali',
+          'status', 'waktuKembali', 'dikembalikanOlehNama', 'updatedAt'
+        ]);
+      allow delete: if isValidId(izinId) && canAccessKamar(existing().kamarId);
+    }
+
+    // 7. Identitas Logo & Tema Pondok (Baca: Pengurus/Admin, Ubah: Admin)
+    match /pondok_tampilan/{tampilanId} {
+      allow get: if isValidId(tampilanId)
+        && tampilanId == 'utama'
+        && (isAdmin() || isActivePengurus());
+      allow list: if false;
+      allow create: if isValidId(tampilanId)
+        && tampilanId == 'utama'
+        && isAdmin()
+        && isValidPondokTampilan(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tampilanId)
+        && tampilanId == 'utama'
+        && isAdmin()
+        && isValidPondokTampilan(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaPondok', 'subjudul', 'logoDataUrl', 'ikonPreset',
+          'temaLatar', 'warnaAksen', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Amanah Pondok",
+  "description": "Aplikasi khusus pengurus pondok pesantren untuk absensi shalat, kebersihan kamar, catatan santri, perizinan, dan rekap otomatis yang tetap aktif saat sinyal lemah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

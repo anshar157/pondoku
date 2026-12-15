@@ -1,0 +1,461 @@
+{
+  "entities": {
+    "PengurusAkses": {
+      "title": "PengurusAkses",
+      "description": "Daftar putih akun Google pengurus dan hak akses kamar binaannya.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Alamat email Google pengurus (huruf kecil)."
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nama lengkap ustadz/pengurus."
+        },
+        "peran": {
+          "type": "string",
+          "enum": ["admin", "pengurus"],
+          "description": "admin untuk Pengasuh/Pusat, pengurus untuk Wali Kamar."
+        },
+        "kamarIds": {
+          "type": "array",
+          "description": "Daftar ID kamar yang boleh dikelola (maksimal 10 kamar)."
+        },
+        "aktif": {
+          "type": "boolean",
+          "description": "Menentukan apakah akun pengurus diizinkan masuk."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "nama", "peran", "kamarIds", "aktif", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Kamar": {
+      "title": "Kamar",
+      "description": "Data kamar atau asrama santri di pondok pesantren.",
+      "type": "object",
+      "properties": {
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "asrama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "kapasitas": {
+          "type": "number"
+        },
+        "waliKamarNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "aktif": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nama", "asrama", "kapasitas", "waliKamarNama", "aktif", "createdAt", "updatedAt"]
+    },
+    "Santri": {
+      "title": "Santri",
+      "description": "Data santri per kamar tanpa akun atau HP milik santri.",
+      "type": "object",
+      "properties": {
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "nis": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "kamarId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kamarNama": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "asalKota": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "pulang", "sakit", "lulus"]
+        },
+        "poinPositif": {
+          "type": "number"
+        },
+        "poinPelanggaran": {
+          "type": "number"
+        },
+        "catatanRingkas": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nama",
+        "nis",
+        "kamarId",
+        "kamarNama",
+        "asalKota",
+        "status",
+        "poinPositif",
+        "poinPelanggaran",
+        "catatanRingkas",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Kehadiran": {
+      "title": "Kehadiran",
+      "description": "Rekap kehadiran shalat berjamaah, kebersihan kamar, dan kajian per kamar per sesi.",
+      "type": "object",
+      "properties": {
+        "kamarId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "sesi": {
+          "type": "string",
+          "enum": ["subuh", "dzuhur", "ashar", "maghrib", "isya", "kebersihan", "kajian"]
+        },
+        "hadirIds": {
+          "type": "array"
+        },
+        "izinIds": {
+          "type": "array"
+        },
+        "alpaIds": {
+          "type": "array"
+        },
+        "dicatatOlehNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dicatatOlehUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "kamarId",
+        "tanggal",
+        "sesi",
+        "hadirIds",
+        "izinIds",
+        "alpaIds",
+        "dicatatOlehNama",
+        "dicatatOlehUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Catatan": {
+      "title": "Catatan",
+      "description": "Catatan pelanggaran, poin positif, kesehatan ringan, atau kondisi kamar.",
+      "type": "object",
+      "properties": {
+        "santriId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "santriNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "kamarId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kamarNama": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "jenis": {
+          "type": "string",
+          "enum": ["positif", "pelanggaran", "kesehatan", "kamar"]
+        },
+        "judul": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "deskripsi": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "poin": {
+          "type": "number"
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dicatatOlehNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dicatatOlehUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "santriId",
+        "santriNama",
+        "kamarId",
+        "kamarNama",
+        "jenis",
+        "judul",
+        "deskripsi",
+        "poin",
+        "tanggal",
+        "dicatatOlehNama",
+        "dicatatOlehUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Perizinan": {
+      "title": "Perizinan",
+      "description": "Catatan izin keluar dan kembali santri beserta penjemput dan petugas.",
+      "type": "object",
+      "properties": {
+        "santriId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "santriNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "kamarId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kamarNama": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "keperluan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "penjemput": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "waktuKeluar": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "estimasiKembali": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "waktuKembali": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["keluar", "kembali", "terlambat"]
+        },
+        "dicatatOlehNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dicatatOlehUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dikembalikanOlehNama": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "santriId",
+        "santriNama",
+        "kamarId",
+        "kamarNama",
+        "keperluan",
+        "penjemput",
+        "waktuKeluar",
+        "estimasiKembali",
+        "waktuKembali",
+        "status",
+        "dicatatOlehNama",
+        "dicatatOlehUid",
+        "dikembalikanOlehNama",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PondokTampilan": {
+      "title": "PondokTampilan",
+      "description": "Identitas visual pondok: nama, subjudul, logo kustom, tema latar santri, dan warna aksen.",
+      "type": "object",
+      "properties": {
+        "namaPondok": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "subjudul": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "ikonPreset": {
+          "type": "string",
+          "enum": ["masjid", "kitab", "bulan"]
+        },
+        "temaLatar": {
+          "type": "string",
+          "enum": ["zamrud", "kitab", "malam"]
+        },
+        "warnaAksen": {
+          "type": "string",
+          "enum": ["emerald", "teal", "amber", "slate"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "namaPondok",
+        "subjudul",
+        "logoDataUrl",
+        "ikonPreset",
+        "temaLatar",
+        "warnaAksen",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/pengurus_akses/{aksesId}": {
+      "schema": { "$ref": "#/entities/PengurusAkses" },
+      "description": "Daftar putih email Google pengurus dan hak akses kamar."
+    },
+    "/kamar/{kamarId}": {
+      "schema": { "$ref": "#/entities/Kamar" },
+      "description": "Data kamar/asrama pondok."
+    },
+    "/santri/{santriId}": {
+      "schema": { "$ref": "#/entities/Santri" },
+      "description": "Data santri tiap kamar."
+    },
+    "/kehadiran/{kehadiranId}": {
+      "schema": { "$ref": "#/entities/Kehadiran" },
+      "description": "Catatan kehadiran harian per kamar dan sesi."
+    },
+    "/catatan/{catatanId}": {
+      "schema": { "$ref": "#/entities/Catatan" },
+      "description": "Catatan pelanggaran, poin positif, kesehatan ringan, dan kondisi kamar."
+    },
+    "/perizinan/{izinId}": {
+      "schema": { "$ref": "#/entities/Perizinan" },
+      "description": "Catatan izin keluar dan kembali santri."
+    },
+    "/pondok_tampilan/{tampilanId}": {
+      "schema": { "$ref": "#/entities/PondokTampilan" },
+      "description": "Pengaturan logo, nama, dan tema latar belakang pondok."
+    }
+  }
+}
